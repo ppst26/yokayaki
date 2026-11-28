@@ -26,20 +26,30 @@ export const RatchadaFloorPlan = <T extends FloorTableItem>({
   // Helper หาข้อมูลโต๊ะตาม table_number
   const getTable = (num: number): T | undefined => tables.find(t => t.table_number === num);
 
-  // Render เก้าอี้กลม (Chairs) สไตล์ 2D Architecture
-  const renderChairs = (count = 2) => (
-    <div className="flex justify-around items-center w-full px-2">
+  // Render เก้าอี้กลม (Chairs) แนวนอนหรือแนวตั้ง
+  const renderChairs = (count = 2, axis: 'row' | 'col' = 'row') => (
+    <div
+      className={
+        axis === 'row'
+          ? 'flex justify-around items-center w-full px-2'
+          : 'flex flex-col justify-around items-center h-28 sm:h-32 py-1 shrink-0'
+      }
+    >
       {Array.from({ length: count }).map((_, i) => (
         <span
           key={i}
-          className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-slate-200 dark:bg-neutral-800 border border-slate-300/70 dark:border-neutral-700/70"
+          className="w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-slate-200 dark:bg-neutral-800 border border-slate-300/70 dark:border-neutral-700/70"
         />
       ))}
     </div>
   );
 
   // Render โต๊ะอาหาร (โต๊ะ 1, 2, 3, 4, 5) — ใช้สีเดิมของ TableCard ตามสถานะ
-  const renderDiningTable = (tableNumber: number, seats = 4) => {
+  const renderDiningTable = (
+    tableNumber: number,
+    seats = 4,
+    orientation: 'horizontal' | 'vertical' = 'horizontal',
+  ) => {
     const table = getTable(tableNumber);
     const meta = getTableMeta(tableNumber, 'ratchada');
     const status = table?.status ?? 'vacant';
@@ -52,10 +62,72 @@ export const RatchadaFloorPlan = <T extends FloorTableItem>({
       ? 'bg-gradient-to-br from-amber-400 via-amber-500 to-orange-600 text-white shadow-lg shadow-amber-500/20 border-transparent'
       : 'app-card text-slate-900 dark:text-neutral-100 hover:border-slate-300 dark:hover:border-white/15';
 
+    const statusBadge = isCheckingOut ? (
+      <div className="flex items-center gap-1">
+        <span className="relative flex h-2 w-2 shrink-0">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
+        </span>
+        <span className="text-[11px] sm:text-xs font-semibold text-white">เรียกเช็คบิล</span>
+        <BellRing className="w-3 h-3 text-white animate-bounce" />
+      </div>
+    ) : isOccupied ? (
+      <div className="flex items-center gap-1.5">
+        <span className="w-2 h-2 rounded-full bg-white shrink-0" />
+        <span className="text-[11px] sm:text-xs font-semibold text-white">มีลูกค้า</span>
+      </div>
+    ) : (
+      <div className="flex items-center gap-1.5">
+        <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 shrink-0" />
+        <span className="text-[11px] sm:text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+          ว่าง
+        </span>
+      </div>
+    );
+
+    if (orientation === 'vertical') {
+      return (
+        <div className="flex items-center justify-center gap-1 sm:gap-1.5 w-full select-none">
+          {/* เก้าอี้ฝั่งซ้าย */}
+          {renderChairs(2, 'col')}
+
+          {/* ตัวโต๊ะแนวตั้ง (ช่อง 5 ข้างบาร์) */}
+          <button
+            type="button"
+            onClick={() => table && onTableClick(table)}
+            disabled={!table}
+            className={`flex-1 max-w-[120px] min-h-[168px] sm:min-h-[200px] py-3 px-1.5 sm:px-2.5 rounded-2xl transition-all duration-200 cursor-pointer active:scale-[0.98] flex flex-col items-center justify-center gap-1.5 ${cardStyle}`}
+            title={`${meta.label} (${meta.capacityLabel}) - ${status === 'vacant' ? 'ว่าง' : status === 'occupied' ? 'มีลูกค้า' : 'เรียกเช็คบิล'}`}
+          >
+            <span
+              className={`text-sm sm:text-base font-bold tracking-tight whitespace-nowrap ${
+                isOccupied || isCheckingOut ? 'text-white' : 'text-slate-900 dark:text-white'
+              }`}
+            >
+              {meta.label}
+            </span>
+            <span
+              className={`text-[10px] sm:text-[11px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap ${
+                isOccupied || isCheckingOut
+                  ? 'bg-black/20 text-white/90'
+                  : 'bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400'
+              }`}
+            >
+              {meta.capacityLabel}
+            </span>
+            {statusBadge}
+          </button>
+
+          {/* เก้าอี้ฝั่งขวา */}
+          {renderChairs(2, 'col')}
+        </div>
+      );
+    }
+
     return (
-      <div className="flex flex-col items-center gap-1 w-full max-w-[200px] mx-auto select-none">
+      <div className="flex flex-col items-center gap-1 w-full max-w-[210px] mx-auto select-none">
         {/* เก้าอี้แถวบน */}
-        {renderChairs(seats === 2 ? 1 : 2)}
+        {renderChairs(seats === 2 ? 1 : 2, 'row')}
 
         {/* การ์ดโต๊ะ (สีเดิมของ TableCard) */}
         <button
@@ -86,32 +158,11 @@ export const RatchadaFloorPlan = <T extends FloorTableItem>({
           </div>
 
           {/* จุดสถานะ + ข้อความ (สีเดิมของ TableCard) */}
-          {isCheckingOut ? (
-            <div className="flex items-center gap-1.5">
-              <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
-              </span>
-              <span className="text-xs font-semibold text-white">เรียกเช็คบิล</span>
-              <BellRing className="w-3.5 h-3.5 text-white animate-bounce" />
-            </div>
-          ) : isOccupied ? (
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-white shrink-0" />
-              <span className="text-xs font-semibold text-white">มีลูกค้า</span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 shrink-0" />
-              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                ว่าง
-              </span>
-            </div>
-          )}
+          {statusBadge}
         </button>
 
         {/* เก้าอี้แถวล่าง */}
-        {renderChairs(seats === 2 ? 1 : 2)}
+        {renderChairs(seats === 2 ? 1 : 2, 'row')}
       </div>
     );
   };
@@ -138,10 +189,10 @@ export const RatchadaFloorPlan = <T extends FloorTableItem>({
         onClick={() => table && onTableClick(table)}
         disabled={!table}
         title={`${meta.label} (1 ที่นั่ง) - ${status === 'vacant' ? 'ว่าง' : status === 'occupied' ? 'มีลูกค้า' : 'เรียกเช็คบิล'}`}
-        className="group flex items-center gap-2 cursor-pointer active:scale-95 transition-transform"
+        className="group flex items-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 transition-transform"
       >
         <span
-          className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm transition-all duration-150 ${stoolStyle}`}
+          className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm transition-all duration-150 shrink-0 ${stoolStyle}`}
         >
           <span>{stoolNumber}</span>
           {/* จุดสถานะมุม */}
@@ -157,11 +208,11 @@ export const RatchadaFloorPlan = <T extends FloorTableItem>({
         </span>
 
         <div className="flex flex-col items-start leading-tight">
-          <span className="text-xs font-bold text-slate-800 dark:text-neutral-200">
+          <span className="text-[11px] sm:text-xs font-bold text-slate-800 dark:text-neutral-200 whitespace-nowrap">
             บาร์ {stoolNumber}
           </span>
           <span
-            className={`text-[10px] font-semibold ${
+            className={`text-[10px] font-semibold whitespace-nowrap ${
               isCheckingOut
                 ? 'text-red-600 dark:text-red-400'
                 : isOccupied
@@ -177,7 +228,7 @@ export const RatchadaFloorPlan = <T extends FloorTableItem>({
   };
 
   return (
-    <div className="w-full max-w-xl mx-auto space-y-4">
+    <div className="w-full max-w-2xl mx-auto space-y-4">
       {/* View Switcher Bar */}
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-neutral-300">
@@ -241,96 +292,82 @@ export const RatchadaFloorPlan = <T extends FloorTableItem>({
         </div>
       ) : (
         /* ========================================================
-           ผัง 2D Layout เดิม — ใช้สีการ์ดและสีสถานะเดียวกับ TableCard
+           ผัง 2D Layout ตามตำแหน่งล่าสุด:
+             โซนบน: เคาน์เตอร์บาร์ (ซ้าย) | บาร์ 1-7 (กลาง) | โต๊ะ 5 (ขวา)
+             โซนล่าง: โต๊ะ 1, 2 (ซ้าย) | โต๊ะ 3, 4 (ขวา)
            ======================================================== */
         <div className="relative w-full rounded-[28px] border border-slate-200 dark:border-neutral-800 bg-slate-50/70 dark:bg-neutral-900/30 p-3 sm:p-5 shadow-xs overflow-hidden">
           
           {/* แถวบนสุด (Top Wall): ครัว (ซ้าย) + ทางเข้าครัว (กลาง) + ตู้เย็น (ขวา) */}
           <div className="grid grid-cols-12 gap-2 mb-4 items-stretch">
             {/* ครัว */}
-            <div className="col-span-5 pointer-events-none select-none rounded-2xl border-2 border-dashed border-red-300/80 dark:border-red-500/40 bg-red-50/60 dark:bg-red-950/20 p-3 flex flex-col items-center justify-center">
+            <div className="col-span-4 pointer-events-none select-none rounded-2xl border-2 border-dashed border-red-300/80 dark:border-red-500/40 bg-red-50/60 dark:bg-red-950/20 p-2.5 sm:p-3 flex flex-col items-center justify-center">
               <ChefHat className="w-5 h-5 text-red-500 dark:text-red-400 mb-0.5" />
-              <span className="text-sm font-bold tracking-wide text-red-600 dark:text-red-400">ครัว</span>
+              <span className="text-xs sm:text-sm font-bold tracking-wide text-red-600 dark:text-red-400">
+                ครัว
+              </span>
             </div>
 
             {/* ทางเข้าครัว */}
-            <div className="col-span-5 pointer-events-none select-none rounded-2xl border-2 border-dashed border-slate-300/80 dark:border-neutral-700/80 bg-white/60 dark:bg-neutral-900/40 p-3 flex items-center justify-center">
+            <div className="col-span-5 pointer-events-none select-none rounded-2xl border-2 border-dashed border-slate-300/80 dark:border-neutral-700/80 bg-white/60 dark:bg-neutral-900/40 p-2.5 sm:p-3 flex items-center justify-center">
               <span className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-neutral-400 tracking-tight">
                 ทางเข้าครัว
               </span>
             </div>
 
             {/* ตู้เย็น */}
-            <div className="col-span-2 pointer-events-none select-none rounded-2xl border border-slate-200 dark:border-neutral-800 bg-slate-100/80 dark:bg-neutral-900/60 text-slate-500 dark:text-neutral-400 p-2 flex items-center justify-center text-center text-xs font-semibold">
+            <div className="col-span-3 pointer-events-none select-none rounded-2xl border border-slate-200 dark:border-neutral-800 bg-slate-100/80 dark:bg-neutral-900/60 text-slate-500 dark:text-neutral-400 p-2 flex items-center justify-center text-center text-xs font-semibold">
               ตู้เย็น
             </div>
           </div>
 
-          {/* โซนหลักกลางร้าน (Main Area): ฝั่งซ้าย vs ฝั่งขวา */}
-          <div className="grid grid-cols-12 gap-3 sm:gap-4 items-start">
-            
-            {/* ---------------- ฝั่งซ้าย (5 คอลัมน์) ---------------- */}
-            <div className="col-span-5 space-y-6">
-              
-              {/* เคาน์เตอร์บาร์ส่วนเลี้ยวแนวนอน */}
-              <div className="relative w-full h-24 rounded-2xl border-2 border-dashed border-slate-300/80 dark:border-neutral-700/80 bg-slate-100/70 dark:bg-neutral-800/40 p-2 flex flex-col items-center justify-center select-none pointer-events-none">
-                <span className="text-[11px] font-bold text-slate-600 dark:text-neutral-300 text-center leading-tight">
-                  เคาน์เตอร์บาร์<br />(7 ที่นั่ง)
+          {/* โซนบน: เคาน์เตอร์บาร์ (ซ้าย) | BAR COUNTER + บาร์ 1-7 (กลาง) | โต๊ะ 5 (ขวา) */}
+          <div className="grid grid-cols-12 gap-2 sm:gap-3 items-stretch">
+            {/* เคาน์เตอร์บาร์ส่วนเลี้ยว (ซ้าย) */}
+            <div className="col-span-3 flex flex-col justify-start">
+              <div className="w-full h-24 sm:h-28 rounded-2xl border-2 border-dashed border-slate-300/80 dark:border-neutral-700/80 bg-slate-100/70 dark:bg-neutral-800/40 p-1.5 sm:p-2 flex flex-col items-center justify-center select-none pointer-events-none">
+                <span className="text-[10px] sm:text-xs font-bold text-slate-600 dark:text-neutral-300 text-center leading-tight">
+                  เคาน์เตอร์บาร์
+                  <br />
+                  (7 ที่นั่ง)
+                </span>
+              </div>
+            </div>
+
+            {/* เคาน์เตอร์บาร์แนวตั้ง + บาร์ 1 ถึง 7 (กลาง) */}
+            <div className="col-span-5 flex items-stretch gap-1.5 sm:gap-2.5 justify-center">
+              {/* แถบเคาน์เตอร์บาร์แนวตั้ง */}
+              <div className="w-6 sm:w-8 self-stretch rounded-xl border-2 border-dashed border-slate-300/80 dark:border-neutral-700/80 bg-slate-100/70 dark:bg-neutral-800/40 flex flex-col items-center justify-center pointer-events-none select-none shrink-0">
+                <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 dark:text-neutral-500 -rotate-90 whitespace-nowrap tracking-wider">
+                  BAR COUNTER
                 </span>
               </div>
 
-              {/* โต๊ะ 1 (4 ที่นั่ง) */}
-              <div className="pt-2">
-                {renderDiningTable(1, 4)}
-              </div>
-
-              {/* โต๊ะ 2 (4 ที่นั่ง) */}
-              <div className="pt-2">
-                {renderDiningTable(2, 4)}
+              {/* เก้าอี้บาร์ 1 ถึง 7 เรียงแนวตั้ง */}
+              <div className="flex flex-col justify-between py-1 gap-2 sm:gap-2.5">
+                {[1, 2, 3, 4, 5, 6, 7].map(stoolNum => renderBarStool(stoolNum))}
               </div>
             </div>
 
-            {/* ---------------- ฝั่งขวา (7 คอลัมน์) ---------------- */}
-            <div className="col-span-7 space-y-4">
-              
-              {/* เคาน์เตอร์บาร์แนวตั้ง + เก้าอี้บาร์ 1-7 เรียงแถวแนวตั้ง */}
-              <div className="flex items-start gap-3 pl-1">
-                {/* แถบเคาน์เตอร์บาร์แนวตั้ง */}
-                <div className="w-7 sm:w-9 self-stretch min-h-[290px] rounded-xl border-2 border-dashed border-slate-300/80 dark:border-neutral-700/80 bg-slate-100/70 dark:bg-neutral-800/40 flex flex-col items-center justify-center pointer-events-none select-none">
-                  <span className="text-[10px] font-bold text-slate-400 dark:text-neutral-500 -rotate-90 whitespace-nowrap tracking-wider">
-                    BAR COUNTER
-                  </span>
-                </div>
-
-                {/* เก้าอี้บาร์ 1 ถึง 7 เรียงแนวตั้ง */}
-                <div className="flex flex-col justify-between py-1 gap-2.5 sm:gap-3">
-                  {[1, 2, 3, 4, 5, 6, 7].map(stoolNum => renderBarStool(stoolNum))}
-                </div>
-              </div>
-
-              {/* เส้นแบ่งพื้นที่ใต้บาร์ */}
-              <div className="border-t border-dashed border-slate-200 dark:border-neutral-800 my-2" />
-
-              {/* โต๊ะ 3 (2 ที่นั่ง) — อยู่ใต้บาร์ 7 พอดี */}
-              <div className="pt-1">
-                {renderDiningTable(3, 2)}
-              </div>
-
-              {/* โต๊ะ 4 (4 ที่นั่ง) */}
-              <div className="pt-2">
-                {renderDiningTable(4, 4)}
-              </div>
-
-              {/* โต๊ะ 5 (4 ที่นั่ง) */}
-              <div className="pt-2">
-                {renderDiningTable(5, 4)}
-              </div>
+            {/* ช่องที่ 5: โต๊ะ 5 (อยู่ขวาข้างบาร์ 2-6 ใต้ตู้เย็น) */}
+            <div className="col-span-4 flex items-center justify-center py-4">
+              {renderDiningTable(5, 4, 'vertical')}
             </div>
+          </div>
 
+          {/* เส้นแบ่งพื้นที่โซนบาร์และโซนโต๊ะด้านล่าง */}
+          <div className="border-t border-dashed border-slate-200 dark:border-neutral-800 my-4" />
+
+          {/* โซนล่าง: ช่อง 1 (โต๊ะ 1) | ช่อง 3 (โต๊ะ 3) / ช่อง 2 (โต๊ะ 2) | ช่อง 4 (โต๊ะ 4) */}
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 items-center">
+            <div>{renderDiningTable(1, 4)}</div>
+            <div>{renderDiningTable(3, 2)}</div>
+            <div>{renderDiningTable(2, 4)}</div>
+            <div>{renderDiningTable(4, 4)}</div>
           </div>
 
           {/* แถวล่างสุด (Bottom Wall): ทางเข้า (หน้าร้าน) */}
-          <div className="mt-8 pt-4 border-t border-slate-200 dark:border-neutral-800 flex items-center justify-between gap-2">
+          <div className="mt-6 pt-4 border-t border-slate-200 dark:border-neutral-800 flex items-center justify-between gap-2">
             <div className="w-16 sm:w-24 h-7 rounded-lg border border-dashed border-slate-300 dark:border-neutral-700 bg-slate-100/60 dark:bg-neutral-800/40" />
 
             {/* ทางเข้าหน้าร้าน ตรงกลาง */}
