@@ -10,7 +10,7 @@ interface PromptPayQRModalProps {
   transferAmount: number;
   promptPayId: string;
   merchantName: string;
-  generatePromptPayQR: (id: string, amount: number, merchantName?: string) => string;
+  generatePromptPayQR: (id: string, amount?: number | null, merchantName?: string) => string;
 }
 
 export const PromptPayQRModal: React.FC<PromptPayQRModalProps> = ({
@@ -35,12 +35,15 @@ export const PromptPayQRModal: React.FC<PromptPayQRModalProps> = ({
         <h3 className="text-lg font-black text-slate-900 dark:text-neutral-100 mb-1">
           PromptPay QR
         </h3>
-        <p className="text-slate-500 dark:text-neutral-400 text-xs mb-5 font-medium">
-          สแกนเพื่อชำระเงิน {transferAmount.toLocaleString()} บาท
+        <p className="text-slate-600 dark:text-neutral-300 text-sm font-bold">
+          ยอดชำระ {transferAmount.toLocaleString()} บาท
+        </p>
+        <p className="text-emerald-600 dark:text-emerald-400 text-[11px] mb-4 font-semibold">
+          QR แบบไม่ฟิคยอดเงิน (ลูกค้ากรอกยอดโอนเองได้)
         </p>
         <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 inline-block">
           <QRCode
-            value={generatePromptPayQR(promptPayId, transferAmount, merchantName)}
+            value={generatePromptPayQR(promptPayId, undefined, merchantName)}
             size={200}
             level="H"
           />

@@ -1,6 +1,6 @@
 export function generatePromptPayQR(
   targetId: string,
-  amount: number,
+  amount?: number | null,
   merchantName = 'YOKAYAKI',
 ): string {
   const cleanId = targetId.replace(/[^0-9]/g, '');
@@ -17,12 +17,14 @@ export function generatePromptPayQR(
   }
   const subField04 = `0016A000000677010111${targetTag}${target.length.toString().padStart(2, '0')}${target}`;
   const field29 = `29${subField04.length.toString().padStart(2, '0')}${subField04}`;
-  const amtStr = amount.toFixed(2);
-  const field54 = `54${amtStr.length.toString().padStart(2, '0')}${amtStr}`;
+  const hasAmount = typeof amount === 'number' && Number.isFinite(amount) && amount > 0;
+  const initiationMethod = hasAmount ? '010212' : '010211';
+  const amtStr = hasAmount ? amount.toFixed(2) : '';
+  const field54 = hasAmount ? `54${amtStr.length.toString().padStart(2, '0')}${amtStr}` : '';
   const merchant = merchantName.slice(0, 25);
   const field59 = `59${merchant.length.toString().padStart(2, '0')}${merchant}`;
 
-  const raw = `000201010212${field29}5303764${field54}5802TH${field59}6304`;
+  const raw = `000201${initiationMethod}${field29}5303764${field54}5802TH${field59}6304`;
 
   function crc16Hex(str: string): string {
     let crc = 0xffff;

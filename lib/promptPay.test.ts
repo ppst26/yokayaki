@@ -25,4 +25,14 @@ describe('generatePromptPayQR', () => {
     expect(payload).toContain('5802TH');
     expect(payload).toContain('5908YOKAYAKI');
   });
+
+  it('ไม่ระบุยอดเงิน (หรือยอด <= 0) ใช้ tag 010211 และไม่ใส่ tag 54 เพื่อให้ลูกค้ากรอกยอดเอง', () => {
+    const payloadUndefined = generatePromptPayQR('0812345678');
+    const payloadZero = generatePromptPayQR('0812345678', 0);
+    expect(payloadUndefined).toBe(payloadZero);
+    expect(payloadUndefined.startsWith('000201010211')).toBe(true);
+    expect(payloadUndefined).not.toContain('530376454');
+    expect(payloadUndefined).toContain('53037645802TH');
+    expect(payloadUndefined.slice(-4)).toMatch(/^[0-9A-F]{4}$/);
+  });
 });

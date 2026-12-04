@@ -62,7 +62,7 @@ interface ReceiptPrintViewProps {
   onBack: () => void;
   promptPayId?: string;
   merchantName?: string;
-  generatePromptPayQR?: (id: string, amount: number, merchantName?: string) => string;
+  generatePromptPayQR?: (id: string, amount?: number | null, merchantName?: string) => string;
 }
 
 export const ReceiptPrintView: React.FC<ReceiptPrintViewProps> = ({
@@ -203,10 +203,12 @@ export const ReceiptPrintView: React.FC<ReceiptPrintViewProps> = ({
             <div className="border-t border-dashed border-gray-400 my-2" />
             <div className="text-center space-y-1">
               <p className="text-[12px] font-bold text-gray-700">สแกนชำระเงิน PromptPay</p>
-              <p className="text-[11px] font-semibold text-gray-500">{transferAmount.toLocaleString()} บาท</p>
+              <p className="text-[11px] font-semibold text-gray-500">
+                {transferAmount.toLocaleString()} บาท (ไม่ฟิคยอด)
+              </p>
               <div className="flex justify-center py-1">
                 <QRCode
-                  value={generatePromptPayQR(promptPayId, transferAmount, merchantName)}
+                  value={generatePromptPayQR(promptPayId, undefined, merchantName)}
                   size={140}
                   level="H"
                   className="print:!w-[36mm] print:!h-[36mm]"
