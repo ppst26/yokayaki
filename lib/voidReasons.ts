@@ -26,6 +26,13 @@ export const VOID_REASONS: readonly VoidReason[] = [
 
 export const VOID_REASON_OTHER = 'other';
 
+const BILL_ONLY_VOID_CODES = new Set(['wrong_bill', 'customer_cancel']);
+
+/** เหตุผลที่ RPC `void_order_item` (Void รายการ) รองรับ */
+export const ITEM_VOID_REASONS: readonly VoidReason[] = VOID_REASONS.filter(
+  r => !BILL_ONLY_VOID_CODES.has(r.code)
+);
+
 export function voidReasonLabel(code: string): string {
   return VOID_REASONS.find(r => r.code === code)?.label ?? code;
 }
