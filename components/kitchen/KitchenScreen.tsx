@@ -109,7 +109,7 @@ export const KitchenScreen: React.FC = () => {
     reasonCode: string,
     note: string | null,
     quantity: number
-  ): Promise<boolean> => {
+  ): Promise<{ ok: boolean; error?: string }> => {
     try {
       const res = await fetch('/api/orders/void', {
         method: 'POST',
@@ -121,14 +121,16 @@ export const KitchenScreen: React.FC = () => {
           reasonNote: note,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: data?.error || 'ไม่สามารถ Void รายการได้' };
+      }
 
       fetchKitchenItems(true);
-      return true;
+      return { ok: true };
     } catch (err) {
       console.error('Error voiding item from kitchen:', err);
-      return false;
+      return { ok: false, error: 'เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่' };
     }
   };
 

@@ -1,31 +1,37 @@
 import React, { useState } from 'react';
-import { Clock, CheckCircle, Check, Trash2, Loader2, Printer } from 'lucide-react';
-import { VOID_REASONS, VOID_REASON_OTHER } from '@/lib/voidReasons';
+import { Clock, CheckCircle, Check, Trash2, Loader2, Printer, AlertCircle } from 'lucide-react';
+import { ITEM_VOID_REASONS, VOID_REASON_OTHER } from '@/lib/voidReasons';
 import { Card } from '@/components/ui/card';
 import type { KitchenOrderItem, KitchenTableGroup } from './types';
 import { formatTableLabel } from '@/lib/floorLayout';
 
 type OrderItem = KitchenOrderItem;
 
+export interface KitchenVoidResult {
+  ok: boolean;
+  error?: string;
+}
+
 interface KitchenOrderCardProps {
   group: KitchenTableGroup;
   getWaitTimeMinutes: (createdAtStr: string) => number;
   markItemAsServed: (itemId: number) => void;
   markAllTableItemsAsServed: (items: OrderItem[]) => void;
-  voidOrderItem: (itemId: number, reasonCode: string, note: string | null, quantity: number) => Promise<boolean>;
+  voidOrderItem: (itemId: number, reasonCode: string, note: string | null, quantity: number) => Promise<KitchenVoidResult>;
   onPrintTicket: (group: KitchenTableGroup) => void;
 }
 
 /** Inline void dialog ที่แสดงใต้รายการ */
 const VoidDialog: React.FC<{
   item: OrderItem;
-  onConfirm: (reasonCode: string, note: string | null, qty: number) => Promise<void>;
+  onConfirm: (reasonCode: string, note: string | null, qty: number) => Promise<KitchenVoidResult>;
   onCancel: () => void;
 }> = ({ item, onConfirm, onCancel }) => {
-  const [reasonCode, setReasonCode] = useState(VOID_REASONS[0].code);
+  const [reasonCode, setReasonCode] = useState(ITEM_VOID_REASONS[0].code);
   const [customReason, setCustomReason] = useState('');
   const [qty, setQty] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const note = customReason.trim();
   const canSubmit = reasonCode !== VOID_REASON_OTHER || note.length > 0;
@@ -33,16 +39,27 @@ const VoidDialog: React.FC<{
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setLoading(true);
-    await onConfirm(reasonCode, note || null, qty);
+    setErrorMsg(null);
+    const result = await onConfirm(reasonCode, note || null, qty);
+    if (!result.ok) {
+      setErrorMsg(result.error || 'ไม่สามารถ Void รายการได้');
+    }
     setLoading(false);
   };
 
   return (
     <div className="mt-2 mb-1 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 p-3 space-y-3 text-xs">
-      <p className="font-black text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
-        <Trash2 className="w-3.5 h-3.5" />
-        Void: <span className="font-bold text-slate-800 dark:text-neutral-200">{item.menu_items?.name}</span>
-      </p>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <p className="font-black text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
+          <Trash2 className="w-3.5 h-3.5" />
+          Void: <span className="font-bold text-slate-800 dark:text-neutral-200">{item.menu_items?.name}</span>
+        </p>
+        {item.status === 'served' && (
+          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+            เสิร์ฟแล้ว
+          </span>
+        )}
+      </div>
 
       {item.quantity > 1 && (
         <div className="flex items-center gap-2">
@@ -50,13 +67,19 @@ const VoidDialog: React.FC<{
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setQty(q => Math.max(1, q - 1))}
+              onClick={() => {
+                setQty(q => Math.max(1, q - 1));
+                setErrorMsg(null);
+              }}
               className="w-6 h-6 rounded-lg bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-300 flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-neutral-700 transition"
             >−</button>
             <span className="w-6 text-center font-black text-slate-800 dark:text-neutral-100">{qty}</span>
             <button
               type="button"
-              onClick={() => setQty(q => Math.min(item.quantity, q + 1))}
+              onClick={() => {
+                setQty(q => Math.min(item.quantity, q + 1));
+                setErrorMsg(null);
+              }}
               className="w-6 h-6 rounded-lg bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-300 flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-neutral-700 transition"
             >+</button>
             <span className="text-slate-400 dark:text-neutral-500 ml-1">/ {item.quantity}</span>
@@ -67,11 +90,14 @@ const VoidDialog: React.FC<{
       <div className="space-y-1.5">
         <span className="text-slate-500 dark:text-neutral-400 font-semibold block">เหตุผล:</span>
         <div className="grid grid-cols-2 gap-1">
-          {VOID_REASONS.map(r => (
+          {ITEM_VOID_REASONS.map(r => (
             <button
               key={r.code}
               type="button"
-              onClick={() => setReasonCode(r.code)}
+              onClick={() => {
+                setReasonCode(r.code);
+                setErrorMsg(null);
+              }}
               className={`px-2 py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer border ${
                 reasonCode === r.code
                   ? 'bg-rose-600 text-white border-rose-600'
@@ -88,12 +114,22 @@ const VoidDialog: React.FC<{
             type="text"
             autoFocus
             value={customReason}
-            onChange={e => setCustomReason(e.target.value)}
+            onChange={e => {
+              setCustomReason(e.target.value);
+              setErrorMsg(null);
+            }}
             placeholder="ระบุเหตุผล..."
             className="w-full bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-neutral-100 focus:border-rose-400 focus:outline-none"
           />
         )}
       </div>
+
+      {errorMsg && (
+        <div className="flex items-center gap-1.5 rounded-lg bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
       <div className="flex gap-2 pt-1">
         <button
@@ -212,46 +248,47 @@ export const KitchenOrderCard: React.FC<KitchenOrderCardProps> = ({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     {isServed ? (
                       <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 px-2 py-1 text-[10px] sm:text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
                         <CheckCircle className="w-3.5 h-3.5" />
                         เสิร์ฟแล้ว
                       </span>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setOpenVoidId(openVoidId === item.id ? null : item.id)}
-                          className={`p-1.5 transition-colors duration-150 rounded-lg cursor-pointer focus:outline-none focus-visible:outline-none ${
-                            openVoidId === item.id
-                              ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10'
-                              : 'text-rose-400/80 hover:text-rose-500 dark:text-rose-500/70 dark:hover:text-rose-400 hover:bg-rose-500/10 active:scale-95'
-                          }`}
-                          title="Void รายการนี้"
-                        >
-                          <Trash2 className="w-4.5 h-4.5" />
-                        </button>
+                    ) : null}
 
-                        <button
-                          type="button"
-                          onClick={() => markItemAsServed(item.id)}
-                          className="w-9 h-9 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white transition-colors duration-150 flex items-center justify-center cursor-pointer shrink-0 focus:outline-none focus-visible:outline-none shadow-xs"
-                          title="กดเสิร์ฟรายการนี้"
-                        >
-                          <Check className="w-5 h-5 stroke-[2.5]" />
-                        </button>
-                      </>
+                    <button
+                      type="button"
+                      onClick={() => setOpenVoidId(openVoidId === item.id ? null : item.id)}
+                      className={`p-1.5 transition-colors duration-150 rounded-lg cursor-pointer focus:outline-none focus-visible:outline-none ${
+                        openVoidId === item.id
+                          ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10'
+                          : 'text-rose-400/80 hover:text-rose-500 dark:text-rose-500/70 dark:hover:text-rose-400 hover:bg-rose-500/10 active:scale-95'
+                      }`}
+                      title="Void รายการนี้"
+                    >
+                      <Trash2 className="w-4.5 h-4.5" />
+                    </button>
+
+                    {!isServed && (
+                      <button
+                        type="button"
+                        onClick={() => markItemAsServed(item.id)}
+                        className="w-9 h-9 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white transition-colors duration-150 flex items-center justify-center cursor-pointer shrink-0 focus:outline-none focus-visible:outline-none shadow-xs"
+                        title="กดเสิร์ฟรายการนี้"
+                      >
+                        <Check className="w-5 h-5 stroke-[2.5]" />
+                      </button>
                     )}
                   </div>
                 </div>
 
-                {!isServed && openVoidId === item.id && (
+                {openVoidId === item.id && (
                   <VoidDialog
                     item={item}
                     onConfirm={async (reasonCode, note, qty) => {
-                      const ok = await voidOrderItem(item.id, reasonCode, note, qty);
-                      if (ok) setOpenVoidId(null);
+                      const result = await voidOrderItem(item.id, reasonCode, note, qty);
+                      if (result.ok) setOpenVoidId(null);
+                      return result;
                     }}
                     onCancel={() => setOpenVoidId(null)}
                   />
